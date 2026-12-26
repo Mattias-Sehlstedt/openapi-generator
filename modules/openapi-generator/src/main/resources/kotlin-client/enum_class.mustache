@@ -69,23 +69,23 @@ import kotlinx.serialization.encoding.Encoder
     {{/enumDescription}}
     {{^multiplatform}}
     {{#moshi}}
-    @Json(name = {{#lambda.doublequote}}{{{value}}}{{/lambda.doublequote}})
+    @Json(name = {{#lambda.doublequote}}{{{rawValue}}}{{/lambda.doublequote}})
     {{/moshi}}
     {{#gson}}
-    @SerializedName(value = {{#lambda.doublequote}}{{{value}}}{{/lambda.doublequote}})
+    @SerializedName(value = {{#lambda.doublequote}}{{{rawValue}}}{{/lambda.doublequote}})
     {{/gson}}
     {{#jackson}}
-    @JsonProperty(value = {{#lambda.doublequote}}{{{value}}}{{/lambda.doublequote}}){{#enumUnknownDefaultCase}}{{#-last}} @JsonEnumDefaultValue{{/-last}}{{/enumUnknownDefaultCase}}
+    @JsonProperty(value = {{#lambda.doublequote}}{{{rawValue}}}{{/lambda.doublequote}}){{#enumUnknownDefaultCase}}{{#-last}} @JsonEnumDefaultValue{{/-last}}{{/enumUnknownDefaultCase}}
     {{/jackson}}
     {{#kotlinx_serialization}}
     {{#isString}}
-    @SerialName(value = {{#lambda.doublequote}}{{{value}}}{{/lambda.doublequote}})
+    @SerialName(value = {{#lambda.doublequote}}{{{rawValue}}}{{/lambda.doublequote}})
     {{/isString}}
     {{/kotlinx_serialization}}
     {{/multiplatform}}
     {{#multiplatform}}
     {{#isString}}
-    @SerialName(value = {{#lambda.doublequote}}{{{value}}}{{/lambda.doublequote}})
+    @SerialName(value = {{#lambda.doublequote}}{{{rawValue}}}{{/lambda.doublequote}})
     {{/isString}}
     {{/multiplatform}}
     {{#isArray}}

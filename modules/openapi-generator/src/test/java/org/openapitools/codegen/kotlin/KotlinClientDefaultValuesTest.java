@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.Map;
 
 import static org.openapitools.codegen.TestUtils.assertFileContains;
+import static org.openapitools.codegen.TestUtils.assertFileNotContains;
 
 public class KotlinClientDefaultValuesTest {
 
@@ -34,12 +35,25 @@ public class KotlinClientDefaultValuesTest {
                 "arrayListOf(\"\\$one\")");
     }
 
+    @Test
+    public void parameterDocsUseRawDefaultValues() throws IOException {
+        Path api = generate("src/test/resources/3_0/issue_10865_default_values.yaml", Map.of())
+                .resolve("apis/DefaultApi.kt");
+
+        assertFileContains(api, "default to 10.0");
+        assertFileNotContains(api, "default to java.math.BigDecimal");
+    }
+
     private static Path generate(Map<String, Object> properties) throws IOException {
+        return generate("src/test/resources/3_0/kotlin/default-values-uuid-byte-dollar.yaml", properties);
+    }
+
+    private static Path generate(String inputSpec, Map<String, Object> properties) throws IOException {
         Path output = Files.createTempDirectory("kotlin-client");
         output.toFile().deleteOnExit();
         new DefaultGenerator(false).opts(new CodegenConfigurator()
                 .setGeneratorName("kotlin")
-                .setInputSpec("src/test/resources/3_0/kotlin/default-values-uuid-byte-dollar.yaml")
+                .setInputSpec(inputSpec)
                 .setOutputDir(output.toString())
                 .setAdditionalProperties(properties)
                 .toClientOptInput()).generate();

@@ -4511,6 +4511,11 @@ public class DefaultCodegen implements CodegenConfig {
 
         // set the default value
         property.defaultValue = toDefaultValue(property, p);
+        Schema<?> schemaWithDefault = ModelUtils.getReferencedSchema(openAPI, p);
+        Object rawDefaultValue = p.getDefault() != null
+                ? p.getDefault()
+                : schemaWithDefault == null ? null : schemaWithDefault.getDefault();
+        property.rawDefaultValue = rawDefaultValue == null ? null : String.valueOf(rawDefaultValue);
         property.defaultValueWithParam = toDefaultValueWithParam(name, p);
 
         LOGGER.debug("debugging from property return: {}", property);
@@ -5990,6 +5995,7 @@ public class DefaultCodegen implements CodegenConfig {
 
         // set default value
         codegenParameter.defaultValue = toDefaultParameterValue(codegenProperty, parameterSchema);
+        codegenParameter.rawDefaultValue = codegenProperty.rawDefaultValue;
 
         finishUpdatingParameter(codegenParameter, parameter);
         return codegenParameter;
@@ -8031,6 +8037,7 @@ public class DefaultCodegen implements CodegenConfig {
 
         // set default value
         codegenParameter.defaultValue = toDefaultParameterValue(codegenProperty, propertySchema);
+        codegenParameter.rawDefaultValue = codegenProperty.rawDefaultValue;
 
         if (ModelUtils.isFileSchema(ps) && !ModelUtils.isStringSchema(ps)) {
             // swagger v2 only, type file

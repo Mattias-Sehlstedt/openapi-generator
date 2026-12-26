@@ -18,9 +18,11 @@
 package org.openapitools.codegen.languages;
 
 import com.samskivert.mustache.Mustache;
+import io.swagger.v3.oas.models.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.math.NumberUtils;
 import org.openapitools.codegen.*;
 import org.openapitools.codegen.model.ModelMap;
 import org.openapitools.codegen.model.ModelsMap;
@@ -35,12 +37,15 @@ import org.slf4j.LoggerFactory;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -65,6 +70,7 @@ import org.openapitools.codegen.meta.features.SchemaSupportFeature;
 import org.openapitools.codegen.meta.features.SecurityFeature;
 import org.openapitools.codegen.meta.features.WireFormatFeature;
 import org.openapitools.codegen.templating.mustache.ReplaceAllLambda;
+import org.openapitools.codegen.utils.ModelUtils;
 
 import static java.util.Collections.sort;
 
@@ -1085,23 +1091,58 @@ public class KotlinClientCodegen extends AbstractKotlinCodegen {
 
     @Override
     public String toDefaultValue(CodegenProperty property, Schema schema) {
+        return toDefaultValue(property, schema, false);
+    }
+
+    @Override
+    protected String toDefaultValue(CodegenProperty property, Schema schema, boolean useEnumLiteral) {
+        String value = super.toDefaultValue(property, schema, useEnumLiteral);
         Schema<?> resolved = ModelUtils.getReferencedSchema(openAPI, schema);
         Object defaultValue = resolved.getDefault();
-        if (defaultValue == null || (resolved.getEnum() != null && !resolved.getEnum().isEmpty())) {
-            return super.toDefaultValue(property, schema);
+        if (defaultValue == null || ModelUtils.isEnumSchema(resolved)) {
+            return value;
         }
         if (ModelUtils.isByteArraySchema(resolved)) {
             return toByteArrayDefaultValue(defaultValue);
         }
-        String value = super.toDefaultValue(property, schema);
-        if (value == null || !ModelUtils.isStringSchema(resolved)) {
+        if (value == null) {
             return value;
         }
-        // an unescaped dollar sign starts a string template, also after an escaped backslash
-        String literal = ESCAPE_SEQUENCE_OR_DOLLAR.matcher(value)
-                .replaceAll(match -> Matcher.quoteReplacement("$".equals(match.group()) ? "\\$" : match.group()));
-        boolean isUuidClass = ModelUtils.isUUIDSchema(resolved) && "java.util.UUID".equals(importMapping.get("UUID"));
-        return isUuidClass ? "java.util.UUID.fromString(" + literal + ")" : literal;
+        if (ModelUtils.isStringSchema(resolved)) {
+            // an unescaped dollar sign starts a string template, also after an escaped backslash
+            String literal = ESCAPE_SEQUENCE_OR_DOLLAR.matcher(value)
+                    .replaceAll(match -> Matcher.quoteReplacement("$".equals(match.group()) ? "\\$" : match.group()));
+            boolean isUuidClass = ModelUtils.isUUIDSchema(resolved) && "java.util.UUID".equals(importMapping.get("UUID"));
+            return isUuidClass ? "java.util.UUID.fromString(" + literal + ")" : literal;
+        }
+        if (property == null || (!ModelUtils.isNumberSchema(resolved) && !ModelUtils.isIntegerSchema(resolved))
+                || property.isEnum || property.isEnumRef
+                || property.isContainer || resolved.getEnum() != null) {
+            return value;
+        }
+        return toNumericDefaultValue(property, value);
+    }
+
+    private String toNumericDefaultValue(CodegenProperty property, String value) {
+        if (MULTIPLATFORM.equals(getLibrary())) {
+            if (value.endsWith(").toDouble()")) {
+                return value;
+            }
+            return "(" + value + ").toDouble()";
+        }
+        String dataType = property.dataType;
+        if (value.startsWith(dataType + "(\"")
+                || (isDataTypeString(dataType) && value.startsWith("\"") && value.endsWith("\""))
+                || (isFloatingPointType(dataType) && value.endsWith("f"))) {
+            return value;
+        }
+        if ("java.math.BigDecimal".equals(dataType)) {
+            return "java.math.BigDecimal(\"" + value + "\")";
+        }
+        if (isDataTypeString(dataType) || isFloatingPointType(dataType) || isIntegralType(dataType)) {
+            return toEnumValue(value, dataType);
+        }
+        return dataType + "(\"" + value + "\")";
     }
 
     private String toByteArrayDefaultValue(Object defaultValue) {
@@ -1142,9 +1183,51 @@ public class KotlinClientCodegen extends AbstractKotlinCodegen {
             for (CodegenProperty var : vars) {
                 var.vendorExtensions.put(VENDOR_EXTENSION_BASE_NAME_LITERAL, var.baseName.replace("$", "\\$"));
             }
+
+            Set<CodegenProperty> processedProperties = Collections.newSetFromMap(new IdentityHashMap<>());
+            for (CodegenProperty var : vars) {
+                if (!processedProperties.add(var) || !var.isNumber || var.isEnum || var.isEnumRef
+                        || var.isContainer || var.defaultValue == null) {
+                    continue;
+                }
+                var.defaultValue = toNumericDefaultValue(var, var.defaultValue);
+            }
         }
 
         return objects;
+    }
+
+    @Override
+    protected String getEnumDefaultValue(String defaultValue, String dataType) {
+        if ("java.math.BigDecimal".equals(dataType)) {
+            return toEnumValue(defaultValue, dataType);
+        }
+        if (isFloatingPointType(dataType)
+                && !defaultValue.endsWith("f") && NumberUtils.isCreatable(defaultValue)) {
+            return toEnumValue(defaultValue, dataType);
+        }
+        return super.getEnumDefaultValue(defaultValue, dataType);
+    }
+
+    private boolean isFloatingPointType(String dataType) {
+        return "kotlin.Double".equals(dataType) || "kotlin.Float".equals(dataType);
+    }
+
+    private boolean isIntegralType(String dataType) {
+        return "kotlin.Int".equals(dataType) || "kotlin.Long".equals(dataType);
+    }
+
+    @Override
+    public String toDefaultParameterValue(CodegenProperty property, Schema schema) {
+        Schema<?> referencedSchema = ModelUtils.getReferencedSchema(this.openAPI, schema);
+        if (property != null && ModelUtils.isArraySchema(referencedSchema) && property.items != null
+                && property.items.isEnum) {
+            return toArrayDefaultValue(property, referencedSchema, true);
+        }
+        if (property != null && property.isEnum && !property.isEnumRef && usesPlainInlineEnumParameters()) {
+            return toDefaultValue(property, schema, true);
+        }
+        return toDefaultValue(property, schema);
     }
 
     @Override
@@ -1516,4 +1599,13 @@ public class KotlinClientCodegen extends AbstractKotlinCodegen {
         extensions.add(VendorExtension.X_JACKSON_DEFAULT_IMPL);
         return extensions;
     }
+
+    @Override
+    public String toEnumValue(String value, String datatype) {
+        if ("java.math.BigDecimal".equals(datatype)) {
+            return "java.math.BigDecimal(\"" + value + "\")";
+        }
+        return super.toEnumValue(value, datatype);
+    }
+
 }

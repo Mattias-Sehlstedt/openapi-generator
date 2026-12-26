@@ -1315,7 +1315,7 @@ public abstract class AbstractKotlinCodegen extends DefaultCodegen implements Co
         return toDefaultValue(cp, schema, false);
     }
 
-    private String toDefaultValue(CodegenProperty cp, Schema schema, boolean useEnumLiteral) {
+    protected String toDefaultValue(CodegenProperty cp, Schema schema, boolean useEnumLiteral) {
         schema = ModelUtils.getReferencedSchema(this.openAPI, schema);
         if (ModelUtils.isBooleanSchema(schema)) {
             if (schema.getDefault() != null) {
@@ -1369,7 +1369,7 @@ public abstract class AbstractKotlinCodegen extends DefaultCodegen implements Co
         return toArrayDefaultValue(cp, schema, false);
     }
 
-    private String toArrayDefaultValue(CodegenProperty cp, Schema schema, boolean inlineEnumItemsAsLiterals) {
+    protected String toArrayDefaultValue(CodegenProperty cp, Schema schema, boolean inlineEnumItemsAsLiterals) {
         if (schema.getDefault() != null) {
             String arrInstantiationType = ModelUtils.isSet(schema) ? "set" : "arrayList";
 
@@ -1395,7 +1395,7 @@ public abstract class AbstractKotlinCodegen extends DefaultCodegen implements Co
                         defaultContent.append(className).append(".").append(enumVarName).append(",");
                     } else {
                         itemsSchema.setDefault(defaultValue);
-                        defaultValue = toDefaultValue(cp, itemsSchema);
+                        defaultValue = toDefaultValue(cp, itemsSchema, false);
                         defaultContent.append(defaultValue).append(",");
                     }
                 }

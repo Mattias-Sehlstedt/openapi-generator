@@ -1870,10 +1870,32 @@ public class KotlinClientCodegenModelTest {
         TestUtils.assertFileContains(recordingKt,
                 "@Serializable enum class Ratio(val value: java.math.BigDecimal)");
         TestUtils.assertFileNotContains(recordingKt, "RatioSerializer", "java.math.BigDecimal.serializer()");
+        TestUtils.assertFileContains(recordingKt,
+                "enum class Ratio(val value: java.math.BigDecimal)",
+                "_0Period5(java.math.BigDecimal(\"0.5\"))",
+                "enum class Scale(val value: java.math.BigDecimal)",
+                "small(java.math.BigDecimal(\"0\"))",
+                "large(java.math.BigDecimal(\"1\"))",
+                "val ratio: Recording.Ratio? = Ratio._0",
+                "val level: Level? = Level._0",
+                "val scale: Recording.Scale = Scale.large",
+                "val gain: java.math.BigDecimal = java.math.BigDecimal(\"1\")",
+                "val offset: java.math.BigDecimal? = java.math.BigDecimal(\"-2.5\")",
+                "low(java.math.BigDecimal(\"1.0E-7\"))");
         // type: number with format double maps to kotlin.Double and keeps the value serializer.
         TestUtils.assertFileContains(recordingKt,
                 "@Serializable(with = WeightSerializer::class)",
                 "encoder.encodeSerializableValue(kotlin.Double.serializer(), value.value)");
+    }
+
+    @Test
+    public void testNumericPropertyDefaultsAreRenderedByCodegen() throws IOException {
+        Path recordingKt = generateKotlinxInlineNumericEnumModels(false).resolve("Recording.kt");
+
+        TestUtils.assertFileContains(recordingKt,
+                "val baseAmount: java.math.BigDecimal = java.math.BigDecimal(\"1\")",
+                "val optionalAmount: java.math.BigDecimal? = java.math.BigDecimal(\"2\")",
+                "val weightDefault: kotlin.Double? = 2.5");
     }
 
     @Test
@@ -1905,6 +1927,38 @@ public class KotlinClientCodegenModelTest {
                 "enum class Plays(val value: kotlin.Int)");
         // String enums stay on their @SerialName values.
         TestUtils.assertFileNotContains(recordingKt, "ModeSerializer");
+    }
+
+    @Test
+    public void testMappedNumberDefaultsUseKotlinLiteralsAndEnumNames() throws IOException {
+        Path doubles = generateKotlinxInlineNumericEnumModels(false, Map.of("number", "kotlin.Double"))
+                .resolve("Recording.kt");
+        TestUtils.assertFileContains(doubles,
+                "val gain: kotlin.Double = 1.0",
+                "val offset: kotlin.Double? = -2.5",
+                "val level: Level? = Level._0",
+                "val scale: Recording.Scale = Scale.large",
+                "val ratio: Recording.Ratio? = Ratio._0");
+
+        Path floats = generateKotlinxInlineNumericEnumModels(false, Map.of("number", "kotlin.Float"))
+                .resolve("Recording.kt");
+        TestUtils.assertFileContains(floats,
+                "val gain: kotlin.Float = 1f",
+                "val offset: kotlin.Float? = -2.5f",
+                "val threshold: Recording.Threshold? = Threshold.low",
+                "val scale: Recording.Scale = Scale.large");
+
+        Path strings = generateKotlinxInlineNumericEnumModels(false, Map.of("number", "kotlin.String"))
+                .resolve("Recording.kt");
+        TestUtils.assertFileContains(strings,
+                "val gain: kotlin.String = \"1\"",
+                "val offset: kotlin.String? = \"-2.5\"",
+                "val ratio: Recording.Ratio? = Ratio._0");
+
+        Path bigDecimals = generateKotlinxInlineNumericEnumModels(false).resolve("Recording.kt");
+        TestUtils.assertFileContains(bigDecimals,
+                "val gain: java.math.BigDecimal = java.math.BigDecimal(\"1\")",
+                "val offset: java.math.BigDecimal? = java.math.BigDecimal(\"-2.5\")");
     }
 
     private Path generateMultiplatformEnumUnknownDefaultCaseModels(boolean enumUnknownDefaultCase) throws IOException {
