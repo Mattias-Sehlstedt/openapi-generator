@@ -18,6 +18,7 @@
 package org.openapitools.codegen.languages;
 
 import com.samskivert.mustache.Mustache;
+import io.swagger.v3.oas.models.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
 import org.apache.commons.lang3.StringUtils;
@@ -59,6 +60,7 @@ import org.openapitools.codegen.meta.features.SchemaSupportFeature;
 import org.openapitools.codegen.meta.features.SecurityFeature;
 import org.openapitools.codegen.meta.features.WireFormatFeature;
 import org.openapitools.codegen.templating.mustache.ReplaceAllLambda;
+import org.openapitools.codegen.utils.ModelUtils;
 
 import static java.util.Collections.sort;
 
@@ -1099,6 +1101,44 @@ public class KotlinClientCodegen extends AbstractKotlinCodegen {
         }
 
         return objects;
+    }
+
+    @Override
+    public String toDefaultValue(CodegenProperty property, Schema schema) {
+        if (isNumericScalarProperty(property, schema)) {
+            return formatNumericDefaultValue(property, super.toDefaultValue(property, schema));
+        }
+        return super.toDefaultValue(property, schema);
+    }
+
+    @Override
+    public String toDefaultParameterValue(CodegenProperty property, Schema schema) {
+        if (isNumericScalarProperty(property, schema)) {
+            return formatNumericDefaultValue(property, super.toDefaultValue(property, schema));
+        }
+        return super.toDefaultParameterValue(property, schema);
+    }
+
+    private boolean isNumericScalarProperty(CodegenProperty property, Schema schema) {
+        if (property == null) {
+            return false;
+        }
+        Schema resolvedSchema = ModelUtils.getReferencedSchema(this.openAPI, schema);
+        boolean isNumericProperty = property.isNumber;
+        boolean isNotEnum = !property.isEnum && !property.isEnumRef;
+        boolean isNotContainer = !property.isContainer;
+        boolean hasNonEnumSchema = resolvedSchema != null && resolvedSchema.getEnum() == null;
+        return isNumericProperty && isNotEnum && isNotContainer && hasNonEnumSchema;
+    }
+
+    private String formatNumericDefaultValue(CodegenProperty property, String defaultValue) {
+        if (defaultValue == null) {
+            return null;
+        }
+        if (MULTIPLATFORM.equals(getLibrary())) {
+            return "(" + defaultValue + ").toDouble()";
+        }
+        return property.dataType + "(\"" + defaultValue + "\")";
     }
 
     @Override

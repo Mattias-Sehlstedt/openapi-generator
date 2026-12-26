@@ -2,6 +2,8 @@ package org.openapitools.codegen.kotlin;
 
 import io.swagger.parser.OpenAPIParser;
 import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.media.NumberSchema;
+import io.swagger.v3.oas.models.parameters.Parameter;
 import io.swagger.v3.parser.core.models.ParseOptions;
 import org.jetbrains.annotations.NotNull;
 import org.openapitools.codegen.ClientOptInput;
@@ -307,6 +309,36 @@ public class KotlinClientCodegenApiTest {
         assertFileContains(defaultApi.toPath(), "acceptLanguage: AcceptLanguageGetItems? = AcceptLanguageGetItems.enMinusUS");
         assertFileContains(defaultApi.toPath(), "currency: CurrencyGetItems? = CurrencyGetItems.costDollarQuote");
         assertFileContains(defaultApi.toPath(), "status: Status? = Status.ACTIVE");
+    }
+
+    @Test(dataProvider = "clientLibraries")
+    public void testNumericParameterDefaultsAreWrappedOnce(ClientLibrary library) throws IOException {
+        OpenAPI openAPI = readOpenAPI("3_0/kotlin/inline-enum-default-parameter.yaml");
+        NumberSchema amountSchema = new NumberSchema();
+        amountSchema.setDefault(1);
+        NumberSchema weightSchema = new NumberSchema();
+        weightSchema.setFormat("double");
+        weightSchema.setDefault(2.5);
+        openAPI.getPaths().get("/items").getGet()
+                .addParametersItem(new Parameter().name("amount").in("query").schema(amountSchema))
+                .addParametersItem(new Parameter().name("weight").in("query").schema(weightSchema));
+
+        KotlinClientCodegen codegen = createCodegen(library);
+        DefaultGenerator generator = new DefaultGenerator();
+        enableOnlyApiGeneration(generator);
+
+        List<File> files = generator.opts(createClientOptInput(openAPI, codegen)).generate();
+        File defaultApi = files.stream().filter(file -> file.getName().equals("DefaultApi.kt")).findAny().orElseThrow();
+
+        if (ClientLibrary.MULTIPLATFORM.equals(library)) {
+            assertFileContains(defaultApi.toPath(),
+                    "amount: kotlin.Double? = (1).toDouble()",
+                    "weight: kotlin.Double? = 2.5");
+        } else {
+            assertFileContains(defaultApi.toPath(),
+                    "amount: java.math.BigDecimal? = java.math.BigDecimal(\"1\")",
+                    "weight: kotlin.Double? = 2.5");
+        }
     }
 
     @Test(dataProvider = "clientLibraries")

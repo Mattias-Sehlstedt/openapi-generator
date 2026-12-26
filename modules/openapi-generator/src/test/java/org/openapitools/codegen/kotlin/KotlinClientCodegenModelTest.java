@@ -1877,6 +1877,16 @@ public class KotlinClientCodegenModelTest {
     }
 
     @Test
+    public void testNumericPropertyDefaultsAreRenderedByCodegen() throws IOException {
+        Path recordingKt = generateKotlinxInlineNumericEnumModels(false).resolve("Recording.kt");
+
+        TestUtils.assertFileContains(recordingKt,
+                "val baseAmount: java.math.BigDecimal = java.math.BigDecimal(\"1\")",
+                "val optionalAmount: java.math.BigDecimal? = java.math.BigDecimal(\"2\")",
+                "val weightDefault: kotlin.Double? = 2.5");
+    }
+
+    @Test
     public void testKotlinxSerializationInlineNumericEnumUsesValueSerializerForSerializableModel() throws IOException {
         // serializableModel imports kotlinx's Serializable under the alias KSerializable.
         Path recordingKt = generateKotlinxInlineNumericEnumModels(true).resolve("Recording.kt");

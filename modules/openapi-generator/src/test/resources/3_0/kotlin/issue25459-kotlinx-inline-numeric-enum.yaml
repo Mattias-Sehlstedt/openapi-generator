@@ -17,8 +17,18 @@ components:
   schemas:
     Recording:
       type: object
-      required: [plays, mode, speed]
+      required: [plays, mode, speed, baseAmount]
       properties:
+        baseAmount:
+          type: number
+          default: 1
+        optionalAmount:
+          type: number
+          default: 2
+        weightDefault:
+          type: number
+          format: double
+          default: 2.5
         plays:
           type: integer
           enum: [1, 2]
