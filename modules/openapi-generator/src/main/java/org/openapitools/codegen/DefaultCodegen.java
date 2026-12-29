@@ -3068,6 +3068,7 @@ public class DefaultCodegen implements CodegenConfig {
         final String parentName = ModelUtils.getParentName(composed, allDefinitions);
         final List<String> allParents = ModelUtils.getAllParentsName(composed, allDefinitions, false);
         final Schema parent = StringUtils.isBlank(parentName) || allDefinitions == null ? null : allDefinitions.get(parentName);
+        final boolean shouldInheritFromParent = parent != null && shouldUseInheritanceForParent(composed, parent);
 
         // TODO revise the logic below to set discriminator, xml attributes
         if (supportsInheritance || supportsMixins) {
@@ -3152,10 +3153,11 @@ public class DefaultCodegen implements CodegenConfig {
                 addImport(composed, refSchema, m, modelName);
 
                 if (allDefinitions != null && refSchema != null) {
-                    if (allParents.contains(ref) && supportsMultipleInheritance) {
+                    if (allParents.contains(ref) && supportsMultipleInheritance
+                            && shouldUseInheritanceForParent(composed, refSchema)) {
                         // multiple inheritance
                         addProperties(allProperties, allRequired, refSchema, new HashSet<>());
-                    } else if (parentName != null && parentName.equals(ref) && supportsInheritance) {
+                    } else if (shouldInheritFromParent && parentName.equals(ref) && supportsInheritance) {
                         // single inheritance
                         addProperties(allProperties, allRequired, refSchema, new HashSet<>());
                     } else {
@@ -3182,7 +3184,7 @@ public class DefaultCodegen implements CodegenConfig {
             }
         }
 
-        if (parent != null && composed.getAllOf() != null) { // set parent for allOf only
+        if (shouldInheritFromParent && composed.getAllOf() != null) { // set parent for allOf only
             m.parentSchema = parentName;
             m.parent = toModelName(parentName);
 
@@ -3236,7 +3238,11 @@ public class DefaultCodegen implements CodegenConfig {
 
             // The 'additionalProperties' keyword of the schema itself wins. Otherwise the allOf members decide.
             if (schema.getAdditionalProperties() == null) {
-                addAllOfMemberAdditionalProperties(m, schema, parentName, parent);
+                addAllOfMemberAdditionalProperties(
+                        m,
+                        schema,
+                        shouldInheritFromParent ? parentName : null,
+                        shouldInheritFromParent ? parent : null);
             }
         }
 
@@ -3245,6 +3251,19 @@ public class DefaultCodegen implements CodegenConfig {
         }
 
         // end of code block for composed schema
+    }
+
+    /**
+     * Determines whether a referenced schema should be represented as a model inheritance parent.
+     * Generators may override this when their model strategy only supports inheritance for certain
+     * kinds of schemas.
+     *
+     * @param composedSchema the composed child schema
+     * @param parentSchema the referenced parent schema
+     * @return true if the parent should be represented as inheritance
+     */
+    protected boolean shouldUseInheritanceForParent(Schema composedSchema, Schema parentSchema) {
+        return true;
     }
 
     /**

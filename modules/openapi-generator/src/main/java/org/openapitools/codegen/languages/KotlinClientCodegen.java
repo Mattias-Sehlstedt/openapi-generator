@@ -1120,6 +1120,11 @@ public class KotlinClientCodegen extends AbstractKotlinCodegen {
     }
 
     @Override
+    protected boolean shouldUseInheritanceForParent(Schema composedSchema, Schema parentSchema) {
+        return parentSchema != null && parentSchema.getDiscriminator() != null;
+    }
+
+    @Override
     public ModelsMap postProcessModels(ModelsMap objs) {
         ModelsMap objects = super.postProcessModels(objs);
 
